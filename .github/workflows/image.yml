@@ -51,7 +51,7 @@ jobs:
           docker run --rm --entrypoint node glowstick:ci --input-type=module -e "import {openBrowser} from './src/douyu.js'; const b=await openBrowser(); const p=await b.context.newPage(); await p.setContent('<title>OK</title>'); if(await p.title()!=='OK') process.exit(1); await b.close()"
           export ADMIN_PASSWORD="$(openssl rand -hex 24)"
           docker run -d --name glowstick -e ADMIN_PASSWORD -p 127.0.0.1:8080:8080 glowstick:ci
-          curl --retry 10 --retry-connrefused -fsS http://localhost:8080/healthz
+          curl --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:8080/healthz || { docker logs glowstick; exit 1; }
           curl -fsS -u "admin:$ADMIN_PASSWORD" http://localhost:8080/api/state | jq -e '.login.state=="idle"'
           curl -fsS -u "admin:$ADMIN_PASSWORD" http://localhost:8080/ | grep '斗鱼荧光棒'
       - name: Push architecture image
