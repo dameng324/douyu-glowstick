@@ -1,0 +1,83 @@
+name: Test and publish image
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/dameng324/douyu-glowstick
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and smoke-test native image
+        run: |
+          docker build --label org.opencontainers.image.revision="$GITHUB_SHA" -t glowstick:ci .
+          docker run --rm --entrypoint node glowstick:ci --input-type=module -e "import {openBrowser} from './src/douyu.js'; const b=await openBrowser(); const p=await b.context.newPage(); await p.setContent('<title>OK</title>'); if(await p.title()!=='OK') process.exit(1); await b.close()"
+          export ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          docker run -d --name glowstick -e ADMIN_PASSWORD -p 127.0.0.1:8080:8080 glowstick:ci
+          curl --retry 10 --retry-connrefused -fsS http://localhost:8080/healthz
+          curl -fsS -u "admin:$ADMIN_PASSWORD" http://localhost:8080/api/state | jq -e '.login.state=="idle"'
+          curl -fsS -u "admin:$ADMIN_PASSWORD" http://localhost:8080/ | grep '斗鱼荧光棒'
+      - name: Push architecture image
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${{ matrix.arch }}"
+          docker tag glowstick:ci "$tag"
+          docker push "$tag"
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Publish multi-architecture tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tags=(-t "$IMAGE:sha-$GITHUB_SHA")
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then tags+=(-t "$IMAGE:latest"); fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tags+=(-t "$IMAGE:${GITHUB_REF_NAME#v}"); fi
+          docker buildx imagetools create "${tags[@]}" "$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-amd64" "$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-arm64"
+          docker buildx imagetools inspect "$IMAGE:sha-$GITHUB_SHA"

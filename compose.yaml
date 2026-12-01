@@ -1,0 +1,13 @@
+services:
+  glowstick:
+    image: ghcr.io/dameng324/douyu-glowstick:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+    volumes:
+      - glowstick-data:/data
+    shm_size: 256mb
+volumes:
+  glowstick-data:
