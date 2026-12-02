@@ -8,3 +8,19 @@ nav button:hover:enabled {
 nav button[aria-current="page"]:hover {
   background: #1c4336;
 }
+
+.badge-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.badge-header h2 { margin: 0; }
+.badge-scroll { overflow-x: auto; }
+.badge-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.badge-table th, .badge-table td { padding: 9px 12px; text-align: right; white-space: nowrap; }
+.badge-table th { background: #eff5e8; color: #385547; font-size: 14px; }
+.badge-table td { border-bottom: 1px solid #e1e7db; }
+.badge-table :is(th, td):nth-child(-n+2) { text-align: left; }

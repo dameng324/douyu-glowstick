@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { inventory, business } from './core.js'
+import { parseBadges } from './badges.js'
 
 const origin = 'https://www.douyu.com'
 const room = '4120796'
@@ -71,15 +72,7 @@ export class Douyu {
     finally { await response?.dispose() }
   }
   async badges() {
-    const html = await this.get('/member/cp/getFansBadgeList')
-    const table = html.match(/<table\b[^>]*fans-badge-list[^>]*>[\s\S]*?<\/table>/i)?.[0]
-    if (!table) throw Error('未找到粉丝牌列表，请核对登录态')
-    const rows = []
-    for (const match of table.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)) {
-      const room = match[0].match(/data-fans-room="(\d+)"/)?.[1]
-      if (room) rows.push({room, name:match[0].match(/data-anchor_name="([^"]+)"/)?.[1] || room})
-    }
-    return rows
+    return parseBadges(await this.get('/member/cp/getFansBadgeList'))
   }
 }
 

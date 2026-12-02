@@ -86,7 +86,12 @@ app.get('/api/badges', async (_,res) => {
   try {
     const result = await withSession(session, async api => {
       await api.identity()
-      return {badges:await api.badges(), stock:await api.stock()}
+      const badges = await api.badges()
+      try {
+        return {userId:session.user.id, badges, stock:await api.stock()}
+      } catch {
+        return {userId:session.user.id, badges, stock:null, stockError:'背包读取失败'}
+      }
     })
     res.json(result)
   } finally { busy = false }
