@@ -34,4 +34,4 @@ ADMIN_PASSWORD='本地开发请设置自己的长密码' npm start
 
 Actions 在两个原生 Linux 架构上构建镜像并验证 Chromium、健康检查、管理页面和 API。主分支发布 `latest` 和完整提交 SHA 标签（`sha-<commit>`），版本标签 `vX.Y.Z` 发布对应的 `X.Y.Z`。测试使用模拟账号数据，不需要斗鱼账号或登录凭证。
 
-本项目参考 [Curtion/douyu-keep](https://github.com/Curtion/douyu-keep) 的网页端领取和背包荧光棒赠送流程，独立实现服务端和管理界面。上游网页及接口可能变更。发布验证覆盖匿名二维码和离线业务逻辑，真实扫码确认、领取到账、赠送回执及实号会话恢复仍待使用者验证。
+本项目参考 [Curtion/douyu-keep](https://github.com/Curtion/douyu-keep) 的网页端领取和背包荧光棒赠送流程，独立实现服务端和管理界面。上游网页及接口可能变更。
