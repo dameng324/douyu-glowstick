@@ -24,3 +24,111 @@ nav button[aria-current="page"]:hover {
 .badge-table th { background: #eff5e8; color: #385547; font-size: 14px; }
 .badge-table td { border-bottom: 1px solid #e1e7db; }
 .badge-table :is(th, td):nth-child(-n+2) { text-align: left; }
+
+.header-action {
+  margin: 0 0 0 auto;
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #e6f2ea;
+  font-size: 14px;
+  padding: 5px 12px;
+}
+
+.header-action:hover:enabled {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.auth-shell {
+  max-width: 460px;
+  margin: 40px auto 0;
+}
+
+.auth-card h1 {
+  font-size: 26px;
+  margin: 0 0 8px;
+}
+
+.auth-hint {
+  font-size: 14px;
+  margin: 0 0 18px;
+}
+
+.auth-hint code {
+  background: #eff5e8;
+  color: #193b33;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+
+.auth-field {
+  display: grid;
+  gap: 6px;
+}
+
+.auth-field label {
+  margin: 0;
+  font-weight: 600;
+}
+
+.auth-field input {
+  width: 100%;
+  min-height: 44px;
+  font-size: max(1rem, 1em);
+  padding: 10px 12px;
+}
+
+.auth-field input:focus-visible,
+.auth-form button:focus-visible,
+.header-action:focus-visible {
+  outline: 3px solid #285448;
+  outline-offset: 2px;
+}
+
+.header-action:focus-visible {
+  outline-color: #c5ee77;
+}
+
+.auth-field input:is(:user-invalid, [aria-invalid="true"]) {
+  border-color: #b42318;
+  background: #fef3f2;
+}
+
+.password-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.password-wrap input {
+  flex: 1;
+}
+
+.toggle-password {
+  margin: 0;
+  min-width: 64px;
+  min-height: 44px;
+}
+
+.field-error {
+  color: #b42318;
+  font-size: 14px;
+}
+
+.auth-error {
+  margin: 0;
+  color: #7a271a;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 7px;
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 46px;
+  margin: 4px 0 0;
+}
