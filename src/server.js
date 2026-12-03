@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Store } from './store.js'
-import { defaults, settings, clock, runTask } from './core.js'
+import { defaults, settings, clock, runTask, parseBarkUrl, sendBark } from './core.js'
 import { Login, openBrowser, Douyu } from './douyu.js'
 
 const hash = input => createHash('sha256').update(input).digest()
@@ -13,6 +13,7 @@ export function createApp({
   db,
   login = new Login(),
   browserLauncher = openBrowser,
+  notifier = sendBark,
   distDir = resolve('dist'),
   enableSchedule = true
 }) {
@@ -80,6 +81,13 @@ export function createApp({
     db.set('hold:' + account().user.id,false)
     res.sendStatus(204)
   })
+  app.post('/api/bark/test', async (req, res) => {
+    account()
+    const barkUrl = parseBarkUrl(req.body?.barkUrl)
+    if (!barkUrl) throw Error('请先填写 Bark 推送地址')
+    await notifier(barkUrl, '斗鱼荧光棒通知测试', 'Bark 通知配置正常，任务执行失败时将通过此通道提醒。')
+    res.sendStatus(204)
+  })
 
   async function withSession(session, fn) {
     const browser = await browserLauncher(session.storage)
@@ -116,18 +124,35 @@ export function createApp({
     if (day) db.set('scheduled:' + id,day)
     db.set('activeRun',id)
     busy = true
-    const log = msg => db.log(run,msg)
+    const logs = []
+    const log = msg => { logs.push(msg); db.log(run, msg) }
     void (async () => {
+      let finalState = 'failed'
       try {
-        const result = await withSession(session, api => runTask(api,config,id,log))
-        if (result === 'review') db.set('hold:' + id,true)
-        db.finish(run,result)
+        finalState = await withSession(session, api => runTask(api,config,id,log))
+        if (finalState === 'review') db.set('hold:' + id,true)
+        db.finish(run,finalState)
       } catch (err) {
         log(err.message)
         db.finish(run,'failed')
       } finally {
         db.set('activeRun',null)
         busy = false
+      }
+      if (config.barkUrl && finalState !== 'done') {
+        const titles = {
+          failed: '斗鱼荧光棒任务失败',
+          review: '斗鱼荧光棒任务异常（待核对）',
+          partial: '斗鱼荧光棒任务部分失败'
+        }
+        const kind = trigger === 'manual' ? '手动任务' : '定时任务'
+        const accountLabel = session.user.name ? `${session.user.name} (${id})` : id
+        const detail = logs.slice(-5).join('\n') || '无详细日志'
+        try {
+          await notifier(config.barkUrl, titles[finalState] || titles.failed, `${accountLabel} · ${kind}\n${detail}`)
+        } catch (err) {
+          db.log(run, 'Bark 通知发送失败: ' + err.message)
+        }
       }
     })()
     return run

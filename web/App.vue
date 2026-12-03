@@ -9,6 +9,19 @@ const badgesLoaded = ref(false), badgesLoading = ref(false), badgeError = ref(''
 let lastBadgeRequest
 const statusText = {idle:'未登录',loading:'正在打开斗鱼登录页…',scan:'请用斗鱼 App「我的 → 扫一扫」扫码',confirm:'请在手机上确认登录',success:'登录已确认',expired:'二维码已过期，请重新获取',challenge:'斗鱼要求额外人工验证，本次扫码已暂停',unavailable:'登录页或二维码暂不可用，请重新获取'}
 const resultText = {running:'执行中',done:'已完成',failed:'失败',review:'待核对',partial:'部分完成'}
+const timeFormatter = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23'
+})
+function formatTime(iso) {
+  return timeFormatter.format(new Date(iso))
+}
 
 function encodeBasic(username, password) {
   const bytes = new TextEncoder().encode(`${username}:${password}`)
@@ -176,6 +189,9 @@ async function action(fn, success='') {
   catch (e) { if (authenticated.value) notice.value = e.message }
   finally { pending.value = false }
 }
+async function testBark() {
+  await action(() => api('bark/test', 'POST', { barkUrl: draft.value.barkUrl }), '测试通知已发送')
+}
 async function queryBadges() {
   if (!badgeKey.value || locked.value) return
   const userId = state.value.user.id
@@ -292,7 +308,7 @@ onBeforeUnmount(() => stopPolling())
       <button v-if="state.user" type="button" :disabled="locked" @click="action(() => api('logout','POST'))">退出账号</button>
     </div><div v-if="state.login.qr" class="qr"><img :src="state.login.qr" alt="斗鱼官方登录二维码"></div></article>
     <div class="grid"><article><small>背包荧光棒</small><strong>{{stock ?? '—'}}</strong><small v-if="stockError">{{stockError}}</small></article>
-    <article><small>每日任务 · 北京时间</small><strong>{{state.config.enabled?state.config.time:'已关闭'}}</strong><button type="button" @click="tab=tabs[1]">设置定时任务</button></article></div>
+    <article><small>每日任务 · 北京时间（24小时制）</small><strong>{{state.config.enabled?state.config.time:'已关闭'}}</strong><button type="button" @click="tab=tabs[1]">设置定时任务</button></article></div>
     <article class="row"><div><h2>手动执行</h2><p>访问直播间领取，按已保存的规则赠送荧光棒。</p></div>
       <button v-if="state.hold" type="button" :disabled="locked" @click="action(() => api('reviewed','POST'),'已解除暂停')">已核对背包，解除暂停</button>
       <button v-else type="button" class="primary" :disabled="locked || !state.user" @click="action(async () => {await api('run','POST');tab=tabs[2]})">开始任务</button></article>
@@ -322,11 +338,18 @@ onBeforeUnmount(() => stopPolling())
     <p v-if="badgeError" role="status">{{badgeError}}</p>
     <select v-if="badges.length" v-model="badgeRoom" aria-label="选择粉丝牌" @change="add(badgeRoom)"><option value="">从粉丝牌选择</option><option v-for="b in badges" :key="b.room" :value="b.room">{{b.name}} · {{b.room}}</option></select></article>
     <article><h2>定时执行</h2><label><input v-model="draft.enabled" type="checkbox"> 每天自动运行</label>
-    <label>北京时间 <input v-model="draft.time" type="time" required></label></article>
+    <label>北京时间 <input v-model="draft.time" type="time" required></label>
+    <span class="time-hint">24小时制：{{draft.time || '—'}}</span></article>
+    <article><h2>失败通知（Bark）</h2>
+    <p>任务执行失败、异常待核对或部分房间失败时发送通知；留空则关闭。</p>
+    <div class="bark-row">
+      <label class="bark-label">推送地址<input v-model.trim="draft.barkUrl" type="url" inputmode="url" placeholder="https://api.day.app/你的Key" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+      <button type="button" :disabled="!draft.barkUrl" @click="testBark">发送测试通知</button>
+    </div></article>
     <button type="button" class="primary" @click="action(() => api('config','PUT',draft),'规则已保存')">保存规则</button></fieldset>
   </section>
-  <section v-if="tab===tabs[2]"><h1>执行记录</h1><article v-if="!state.history.length">还没有执行记录。</article>
-    <details v-for="(r,i) in state.history" :key="r.id" :open="i===0"><summary><b>{{resultText[r.state]}}</b> {{new Date(r.started).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}} · {{r.trigger==='manual'?'手动':'定时'}}</summary><pre>{{r.log || '正在读取账号和背包…'}}</pre></details>
+  <section v-if="tab===tabs[2]"><h1>执行记录</h1><p>以下时间均为北京时间（24小时制）。</p><article v-if="!state.history.length">还没有执行记录。</article>
+    <details v-for="(r,i) in state.history" :key="r.id" :open="i===0"><summary><b>{{resultText[r.state]}}</b> {{formatTime(r.started)}}（24小时制） · {{r.trigger==='manual'?'手动':'定时'}}</summary><pre>{{r.log || '正在读取账号和背包…'}}</pre></details>
   </section>
   </template>
   </template>

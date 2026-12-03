@@ -132,3 +132,35 @@ nav button[aria-current="page"]:hover {
   min-height: 46px;
   margin: 4px 0 0;
 }
+
+.time-hint {
+  color: #51675a;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bark-row {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+}
+
+.bark-label {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.bark-row button {
+  margin: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .bark-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

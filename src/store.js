@@ -19,7 +19,7 @@ export class Store {
   set(key, value) {
     this.db.prepare('INSERT OR REPLACE INTO kv VALUES (?,?)').run(key, JSON.stringify(value))
   }
-  config(id) { return this.get('config:' + id, defaults) }
+  config(id) { return { ...defaults, ...this.get('config:' + id, {}) } }
   createRun(trigger) {
     this.db.prepare('DELETE FROM runs WHERE id NOT IN (SELECT id FROM runs ORDER BY id DESC LIMIT 99)').run()
     return Number(this.db.prepare("INSERT INTO runs(started,trigger,state,log) VALUES (?,?, 'running','')").run(new Date().toISOString(), trigger).lastInsertRowid)

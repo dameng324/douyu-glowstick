@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { inventory, allocate, settings, defaults, clock, runTask } from '../src/core.js'
+import { inventory, allocate, settings, defaults, clock, runTask, parseBarkUrl, sendBark } from '../src/core.js'
 import { Store } from '../src/store.js'
 
 const config = {...defaults, rooms:[{room:'1',amount:1},{room:'2',amount:2}]}
@@ -60,4 +60,27 @@ test('settings survive restart and interrupted runs require review',()=>{
     assert.equal(next.history()[0].state,'review')
     next.db.close()
   } finally {rmSync(dir,{recursive:true,force:true})}
+})
+test('barkUrl validation, legacy config merge, and sendBark payload', async () => {
+  assert.equal(parseBarkUrl('https://api.day.app/mykey/'), 'https://api.day.app/mykey')
+  assert.equal(parseBarkUrl(''), '')
+  assert.throws(() => parseBarkUrl('ftp://api.day.app/mykey'))
+  assert.throws(() => settings({ ...config, barkUrl: 'not-a-url' }))
+  assert.equal(settings({ ...config, barkUrl: 'https://api.day.app/key///' }).barkUrl, 'https://api.day.app/key')
+
+  const calls = []
+  await sendBark('https://api.day.app/key/', '标题', '内容', async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) })
+    return new Response(JSON.stringify({ code: 200, message: 'success' }), { status: 200 })
+  })
+  assert.deepEqual(calls, [{ url: 'https://api.day.app/key', body: { title: '标题', body: '内容', group: 'douyu-glowstick' } }])
+  await assert.rejects(sendBark('https://api.day.app/key', 't', 'b', async () => new Response('{"code":400,"message":"bad key"}', { status: 200 })))
+
+  const dir = mkdtempSync(join(tmpdir(), 'glowstick-legacy-'))
+  try {
+    const store = new Store(dir)
+    store.set('config:7', { mode: 'fixed', rooms: [], enabled: true, time: '20:47' })
+    assert.equal(store.config('7').barkUrl, '')
+    store.db.close()
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

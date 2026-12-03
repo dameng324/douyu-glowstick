@@ -1,9 +1,37 @@
-export const defaults = { mode: 'fixed', rooms: [], enabled: false, time: '09:00' }
+export const defaults = { mode: 'fixed', rooms: [], enabled: false, time: '09:00', barkUrl: '' }
+
+export function parseBarkUrl(raw) {
+  if (raw == null || raw === '') return ''
+  if (typeof raw !== 'string') throw Error('Bark 推送地址格式无效')
+  const trimmed = raw.trim().replace(/\/+$/, '')
+  if (!trimmed) return ''
+  if (trimmed.length > 500) throw Error('Bark 推送地址过长')
+  let url
+  try { url = new URL(trimmed) } catch { throw Error('Bark 推送地址须为有效的 http(s) URL') }
+  if (!['http:', 'https:'].includes(url.protocol)) throw Error('Bark 推送地址须为有效的 http(s) URL')
+  return trimmed
+}
+
+export async function sendBark(barkUrl, title, body, fetchImpl = fetch) {
+  const endpoint = parseBarkUrl(barkUrl)
+  if (!endpoint) return
+  const res = await fetchImpl(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ title, body, group: 'douyu-glowstick' }),
+    signal: AbortSignal.timeout(10000)
+  })
+  if (!res.ok) throw Error('Bark HTTP ' + res.status)
+  const data = await res.json().catch(() => null)
+  if (data && data.code !== undefined && data.code !== 200)
+    throw Error(data.message || 'Bark 响应异常（' + data.code + '）')
+}
 
 export function settings(input) {
   if (!input || !['fixed', 'percent'].includes(input.mode) || typeof input.enabled !== 'boolean'
       || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time) || !Array.isArray(input.rooms) || input.rooms.length > 100)
     throw Error('请检查执行时间、分配方式和房间列表')
+  const barkUrl = parseBarkUrl(input.barkUrl)
   const seen = new Set()
   let total = 0
   const rooms = input.rooms.map(({ room, amount }) => {
@@ -15,7 +43,7 @@ export function settings(input) {
     return { room, amount }
   })
   if (input.mode === 'percent' && total > 100) throw Error('总比例不能超过 100%')
-  return { mode: input.mode, rooms, enabled: input.enabled, time: input.time }
+  return { mode: input.mode, rooms, enabled: input.enabled, time: input.time, barkUrl }
 }
 
 export function allocate(config, stock) {
